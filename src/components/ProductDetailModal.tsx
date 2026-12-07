@@ -1,5 +1,5 @@
 // src/components/ProductDetailModal.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -30,6 +30,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     stock,
     categoria,
     imagen_url,
+    imagenes = [],
     precio_instalacion = 10,
     incluye_instalacion = false,
   } = producto;
@@ -37,15 +38,32 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
   const [cantidad, setCantidad] = useState<number>(1);
   const [conInstalacion, setConInstalacion] = useState<boolean>(false);
   const [alertaStock, setAlertaStock] = useState<string | null>(null);
+  const [indiceFoto, setIndiceFoto] = useState<number>(0);
+
+  const listaFotos = useMemo(() => {
+    if (imagenes && imagenes.length > 0) {
+      return imagenes.filter(Boolean);
+    }
+    return imagen_url ? [imagen_url] : [];
+  }, [imagenes, imagen_url]);
 
   useEffect(() => {
     setCantidad(1);
     setConInstalacion(false);
     setAlertaStock(null);
+    setIndiceFoto(0);
   }, [producto]);
 
   const esAgotado = stock <= 0;
   const esCritico = stock > 0 && stock <= 3;
+
+  const fotoAnterior = () => {
+    setIndiceFoto(prev => (prev === 0 ? listaFotos.length - 1 : prev - 1));
+  };
+
+  const fotoSiguiente = () => {
+    setIndiceFoto(prev => (prev === listaFotos.length - 1 ? 0 : prev + 1));
+  };
 
   const decrementar = () => {
     if (cantidad > 1) {
@@ -84,6 +102,8 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     Linking.openURL(url).catch((err) => console.error('Error al abrir WhatsApp:', err));
   };
 
+  const fotoActualUrl = listaFotos[indiceFoto] || '';
+
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onCerrar}>
       <View style={styles.overlay}>
@@ -98,22 +118,61 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            {/* Foto con marco técnico */}
+            {/* Foto principal con controles de galería */}
             <View style={styles.contenedorFoto}>
-              {imagen_url ? (
-                <Image source={{ uri: imagen_url }} style={styles.imagen} resizeMode="cover" />
+              {fotoActualUrl ? (
+                <Image source={{ uri: fotoActualUrl }} style={styles.imagen} resizeMode="cover" />
               ) : (
                 <View style={styles.sinFoto}>
                   <Text style={styles.sinFotoTexto}>CCSBIKER</Text>
                 </View>
               )}
+
+              {listaFotos.length > 1 && (
+                <>
+                  <TouchableOpacity style={[styles.flechaGaleria, styles.flechaIzquierda]} onPress={fotoAnterior}>
+                    <Text style={styles.textoFlecha}>‹</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={[styles.flechaGaleria, styles.flechaDerecha]} onPress={fotoSiguiente}>
+                    <Text style={styles.textoFlecha}>›</Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.contadorFotos}>
+                    <Text style={styles.textoContadorFotos}>
+                      {indiceFoto + 1} / {listaFotos.length}
+                    </Text>
+                  </View>
+                </>
+              )}
             </View>
 
+            {/* Tira de miniaturas si hay más de 1 foto */}
+            {listaFotos.length > 1 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.tiraMiniaturas}
+              >
+                {listaFotos.map((url, idx) => {
+                  const activa = idx === indiceFoto;
+                  return (
+                    <TouchableOpacity
+                      key={`${url}-${idx}`}
+                      style={[styles.miniaturaItem, activa && styles.miniaturaItemActiva]}
+                      onPress={() => setIndiceFoto(idx)}
+                      activeOpacity={0.85}
+                    >
+                      <Image source={{ uri: url }} style={styles.miniaturaImagen} resizeMode="cover" />
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+
             <View style={styles.cuerpo}>
-              {/* Título de producto */}
               <Text style={styles.nombre}>{nombre.toUpperCase()}</Text>
 
-              {/* Barra de estado y precio base */}
               <View style={styles.filaBase}>
                 <View style={styles.cajaEstadoStock}>
                   <Text style={[styles.estadoStockTexto, esCritico && styles.estadoStockCritico]}>
@@ -123,7 +182,6 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 <Text style={styles.precioBase}>${precio.toFixed(2)}</Text>
               </View>
 
-              {/* Descripción */}
               {descripcion ? (
                 <View style={styles.seccionDetalle}>
                   <Text style={styles.etiquetaSeccion}>ESPECIFICACIONES / COMPATIBILIDAD:</Text>
@@ -131,7 +189,6 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 </View>
               ) : null}
 
-              {/* Selector de Instalación si aplica */}
               {(incluye_instalacion || categoria === 'herrajes') && !esAgotado && (
                 <View style={styles.seccionInstalacion}>
                   <Text style={styles.etiquetaSeccion}>SERVICIO DE INSTALACIÓN:</Text>
@@ -157,7 +214,6 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 </View>
               )}
 
-              {/* Selector de Cantidad táctil */}
               {!esAgotado && (
                 <View style={styles.seccionCantidad}>
                   <Text style={styles.etiquetaSeccion}>CANTIDAD A ENCARGAR:</Text>
@@ -185,14 +241,12 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 </View>
               )}
 
-              {/* Alerta de Stock insuficiente */}
               {alertaStock && (
                 <View style={styles.cajaAlertaStock}>
                   <Text style={styles.textoAlertaStock}>⚠ {alertaStock.toUpperCase()}</Text>
                 </View>
               )}
 
-              {/* Resumen Total y Botón de WhatsApp */}
               <View style={styles.seccionFinal}>
                 <View>
                   <Text style={styles.etiquetaTotal}>TOTAL ESTIMADO:</Text>
@@ -266,10 +320,11 @@ const styles = StyleSheet.create({
   },
   contenedorFoto: {
     width: '100%',
-    height: 220,
+    height: 240,
     backgroundColor: '#05070A',
     borderBottomWidth: 1,
     borderBottomColor: '#252F42',
+    position: 'relative',
   },
   imagen: {
     width: '100%',
@@ -285,6 +340,66 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     fontSize: 20,
     letterSpacing: 2,
+  },
+  flechaGaleria: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -20,
+    width: 36,
+    height: 40,
+    backgroundColor: 'rgba(13, 17, 23, 0.85)',
+    borderWidth: 1,
+    borderColor: '#FF6B00',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  flechaIzquierda: {
+    left: 10,
+  },
+  flechaDerecha: {
+    right: 10,
+  },
+  textoFlecha: {
+    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '900',
+    lineHeight: 26,
+  },
+  contadorFotos: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    backgroundColor: 'rgba(13, 17, 23, 0.88)',
+    borderWidth: 1,
+    borderColor: '#252F42',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  textoContadorFotos: {
+    color: '#F8FAFC',
+    fontSize: 11,
+    fontWeight: '900',
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  tiraMiniaturas: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 8,
+  },
+  miniaturaItem: {
+    width: 58,
+    height: 58,
+    borderWidth: 1,
+    borderColor: '#252F42',
+    backgroundColor: '#070A0F',
+  },
+  miniaturaItemActiva: {
+    borderWidth: 2,
+    borderColor: '#FF6B00',
+  },
+  miniaturaImagen: {
+    width: '100%',
+    height: '100%',
   },
   cuerpo: {
     padding: 16,

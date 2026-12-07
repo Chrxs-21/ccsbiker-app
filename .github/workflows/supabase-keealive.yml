@@ -1,0 +1,35 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Se ejecuta cada 3 días a las 12:00 UTC para mantener activo a Supabase
+    - cron: '0 12 */3 * *'
+  # Permite ejecutarlo manualmente desde GitHub para probarlo ahora mismo
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar catálogo mínimo en Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "Faltan los secrets SUPABASE_URL o SUPABASE_KEY en GitHub."
+            exit 1
+          fi
+
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_KEY" \
+            "${SUPABASE_URL%/}/rest/v1/productos?select=id&limit=1")
+
+          echo "Respuesta HTTP de Supabase: $STATUS"
+
+          if [ "$STATUS" -ne 200 ]; then
+            echo "Error al conectar con Supabase (código $STATUS)"
+            exit 1
+          fi
+
+          echo "Supabase activo y respondiendo correctamente."

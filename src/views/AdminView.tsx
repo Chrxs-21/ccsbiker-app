@@ -37,6 +37,13 @@ import {
 const PIN_CORRECTO = process.env.EXPO_PUBLIC_ADMIN_PIN || '';
 const STORAGE_KEY_AUTH = '@ccsbiker_admin_auth';
 
+interface FotoItem {
+  id: string;
+  uri: string;
+  esNueva: boolean;
+  mimeType?: string | null;
+}
+
 interface Props {
   alSalir: () => void;
 }
@@ -67,8 +74,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
   const [formStock, setFormStock] = useState<string>('');
   const [formInstalacion, setFormInstalacion] = useState<boolean>(true);
   const [formPrecioInstalacion, setFormPrecioInstalacion] = useState<string>('10');
-  const [formImagenActual, setFormImagenActual] = useState<string>('');
-  const [imagenLocal, setImagenLocal] = useState<{ uri: string; mimeType?: string | null } | null>(null);
+  const [formFotos, setFormFotos] = useState<FotoItem[]>([]);
   const [formDescripcion, setFormDescripcion] = useState<string>('');
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
   const [guardandoForm, setGuardandoForm] = useState<boolean>(false);
@@ -165,7 +171,8 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     }
   };
 
-  const elegirFotoGaleria = async () => {
+  // Selector de múltiples fotos desde galería o PC
+  const elegirFotosGaleria = async () => {
     try {
       setErrorFormulario(null);
 
@@ -179,22 +186,36 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
 
       const resultado = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [4, 3],
+        allowsMultipleSelection: true,
         quality: 0.75,
       });
 
       if (!resultado.canceled && resultado.assets && resultado.assets.length > 0) {
-        const asset = resultado.assets[0];
-        setImagenLocal({
+        const nuevasFotos: FotoItem[] = resultado.assets.map((asset, idx) => ({
+          id: `nueva-${Date.now()}-${idx}-${Math.random()}`,
           uri: asset.uri,
+          esNueva: true,
           mimeType: asset.mimeType,
-        });
+        }));
+        setFormFotos(prev => [...prev, ...nuevasFotos]);
       }
     } catch (err) {
-      console.error('Error al seleccionar imagen:', err);
+      console.error('Error al seleccionar imágenes:', err);
       setErrorFormulario('No se pudo abrir la galería/archivos.');
     }
+  };
+
+  const quitarFoto = (idFoto: string) => {
+    setFormFotos(prev => prev.filter(f => f.id !== idFoto));
+  };
+
+  const establecerComoPortada = (index: number) => {
+    if (index === 0) return;
+    setFormFotos(prev => {
+      const copia = [...prev];
+      const [elegida] = copia.splice(index, 1);
+      return [elegida, ...copia];
+    });
   };
 
   // ==========================================
@@ -273,8 +294,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     setFormStock('1');
     setFormInstalacion(true);
     setFormPrecioInstalacion('10');
-    setFormImagenActual('');
-    setImagenLocal(null);
+    setFormFotos([]);
     setFormDescripcion('');
     setErrorFormulario(null);
     setGestionandoCategorias(false);
@@ -291,8 +311,23 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     setFormStock(prod.stock.toString());
     setFormInstalacion(!!prod.incluye_instalacion);
     setFormPrecioInstalacion((prod.precio_instalacion ?? 10).toString());
-    setFormImagenActual(prod.imagen_url || '');
-    setImagenLocal(null);
+
+    // Cargamos todas las fotos existentes del producto
+    const urlsExistentes =
+      prod.imagenes && prod.imagenes.length > 0
+        ? prod.imagenes.filter(Boolean)
+        : prod.imagen_url
+        ? [prod.imagen_url]
+        : [];
+
+    setFormFotos(
+      urlsExistentes.map((url, idx) => ({
+        id: `existente-${idx}-${Date.now()}`,
+        uri: url,
+        esNueva: false,
+      }))
+    );
+
     setFormDescripcion(prod.descripcion || '');
     setErrorFormulario(null);
     setGestionandoCategorias(false);
@@ -326,10 +361,15 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
       setGuardandoForm(true);
       setErrorFormulario(null);
 
-      let urlFinal = formImagenActual;
-      if (imagenLocal) {
-        urlFinal = await subirImagenProducto(imagenLocal.uri, imagenLocal.mimeType);
-      }
+      // Subimos a Supabase Storage únicamente las fotos nuevas, conservando el orden
+      const urlsFinales = await Promise.all(
+        formFotos.map(async foto => {
+          if (foto.esNueva) {
+            return await subirImagenProducto(foto.uri, foto.mimeType);
+          }
+          return foto.uri;
+        })
+      );
 
       const payload = {
         nombre: formNombre.trim(),
@@ -338,7 +378,8 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
         stock: stockFinal,
         incluye_instalacion: formInstalacion,
         precio_instalacion: formInstalacion ? instalacionNum : 0,
-        imagen_url: urlFinal,
+        imagen_url: urlsFinales[0] || '',
+        imagenes: urlsFinales,
         descripcion: formDescripcion.trim(),
       };
 
@@ -380,8 +421,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
       return true;
     });
   }, [productos, busqueda, filtroAlerta]);
-
-  const vistaPreviaFoto = imagenLocal?.uri || formImagenActual;
 
   // ==========================================
   // PANTALLA 1: BLOQUEO POR CONTRASEÑA
@@ -528,6 +567,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
             const esCritico = item.stock > 0 && item.stock <= INFO_MARCA.umbralStockCritico;
             const esAgotado = item.stock === 0;
             const confirmando = idConfirmandoEliminar === item.id;
+            const cantidadFotos = item.imagenes?.length || (item.imagen_url ? 1 : 0);
 
             return (
               <View style={[styles.filaProducto, esCritico && styles.filaProductoCritica]}>
@@ -540,7 +580,9 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
                     </View>
                   )}
                   <View style={styles.textosFila}>
-                    <Text style={styles.categoriaTag}>// {item.categoria.toUpperCase()}</Text>
+                    <Text style={styles.categoriaTag}>
+                      // {item.categoria.toUpperCase()} · {cantidadFotos} {cantidadFotos === 1 ? 'FOTO' : 'FOTOS'}
+                    </Text>
                     <Text style={styles.nombrePieza} numberOfLines={1}>{item.nombre}</Text>
                     <Text style={styles.precioPieza}>${item.precio.toFixed(2)} USD</Text>
                   </View>
@@ -621,24 +663,63 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
             </View>
 
             <ScrollView contentContainerStyle={styles.modalForm}>
-              {/* Selector de Foto desde Galería / Archivos */}
-              <Text style={styles.labelForm}>FOTO DEL PRODUCTO:</Text>
+              {/* Galería de Múltiples Fotos */}
+              <Text style={styles.labelForm}>
+                FOTOS DEL PRODUCTO ({formFotos.length}) {formFotos.length > 1 ? '· TOCA UNA PARA PORTADA' : ''}:
+              </Text>
               <View style={styles.contenedorFotoForm}>
-                {vistaPreviaFoto ? (
-                  <Image source={{ uri: vistaPreviaFoto }} style={styles.previewFoto} resizeMode="cover" />
+                {formFotos.length > 0 ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.galeriaFormScroll}
+                  >
+                    {formFotos.map((foto, index) => (
+                      <View
+                        key={foto.id}
+                        style={[
+                          styles.itemFotoForm,
+                          index === 0 && styles.itemFotoFormPortada,
+                        ]}
+                      >
+                        <TouchableOpacity
+                          onPress={() => establecerComoPortada(index)}
+                          activeOpacity={0.85}
+                        >
+                          <Image source={{ uri: foto.uri }} style={styles.thumbForm} resizeMode="cover" />
+                        </TouchableOpacity>
+
+                        {index === 0 && (
+                          <View style={styles.etiquetaPortada}>
+                            <Text style={styles.textoPortada}>PORTADA</Text>
+                          </View>
+                        )}
+
+                        <TouchableOpacity
+                          style={styles.btnQuitarFoto}
+                          onPress={() => quitarFoto(foto.id)}
+                          disabled={guardandoForm}
+                        >
+                          <Text style={styles.textoQuitarFoto}>✕</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </ScrollView>
                 ) : (
                   <View style={styles.previewVacio}>
-                    <Text style={styles.previewVacioTexto}>SIN FOTO SELECCIONADA</Text>
+                    <Text style={styles.previewVacioTexto}>SIN FOTOS SELECCIONADAS</Text>
                   </View>
                 )}
 
                 <TouchableOpacity
                   style={styles.btnElegirFoto}
-                  onPress={elegirFotoGaleria}
+                  onPress={elegirFotosGaleria}
                   disabled={guardandoForm}
                 >
                   <Text style={styles.btnElegirFotoTexto}>
-                    {vistaPreviaFoto ? '🖼️ CAMBIAR FOTO (GALERÍA / ARCHIVOS)' : '🖼️ ELEGIR DE GALERÍA / ARCHIVOS'}
+                    {formFotos.length > 0
+                      ? '🖼️ + AGREGAR MÁS FOTOS (GALERÍA / ARCHIVOS)'
+                      : '🖼️ ELEGIR FOTOS (GALERÍA / ARCHIVOS)'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -669,7 +750,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
                 </TouchableOpacity>
               </View>
 
-              {/* Chips seleccionables de categorías existentes */}
               <View style={styles.categoriaBotones}>
                 {categorias.map(cat => {
                   const activa = formCategoria === cat.slug;
@@ -687,7 +767,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
                 })}
               </View>
 
-              {/* Panel desplegable para crear, renombrar o borrar categorías */}
               {gestionandoCategorias && (
                 <View style={styles.panelGestionCategorias}>
                   <Text style={styles.tituloGestionCat}>NUEVA CATEGORÍA:</Text>
@@ -851,7 +930,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
                 {guardandoForm ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <ActivityIndicator color="#FFFFFF" size="small" />
-                    <Text style={styles.btnGuardarFormTexto}>SUBIENDO Y GUARDANDO...</Text>
+                    <Text style={styles.btnGuardarFormTexto}>SUBIENDO FOTOS Y GUARDANDO...</Text>
                   </View>
                 ) : (
                   <Text style={styles.btnGuardarFormTexto}>GUARDAR EN INVENTARIO →</Text>
@@ -1316,16 +1395,61 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 4,
   },
-  previewFoto: {
-    width: '100%',
-    height: 160,
-    backgroundColor: '#070A0F',
+  galeriaFormScroll: {
+    gap: 10,
+    paddingVertical: 4,
+  },
+  itemFotoForm: {
+    width: 104,
+    height: 104,
+    position: 'relative',
     borderWidth: 1,
     borderColor: '#252F42',
+    backgroundColor: '#070A0F',
+  },
+  itemFotoFormPortada: {
+    borderWidth: 2,
+    borderColor: '#FF6B00',
+  },
+  thumbForm: {
+    width: '100%',
+    height: '100%',
+  },
+  etiquetaPortada: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(255, 107, 0, 0.9)',
+    paddingVertical: 2,
+    alignItems: 'center',
+  },
+  textoPortada: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  btnQuitarFoto: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  textoQuitarFoto: {
+    color: '#FF6B6B',
+    fontSize: 11,
+    fontWeight: '900',
   },
   previewVacio: {
     width: '100%',
-    height: 110,
+    height: 100,
     backgroundColor: '#070A0F',
     borderWidth: 1,
     borderColor: '#252F42',

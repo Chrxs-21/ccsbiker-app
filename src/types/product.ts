@@ -11,7 +11,7 @@ export interface Categoria {
 }
 
 /**
- * Ahora permite cualquier nombre/slug de categoría creada desde el taller
+ * Permite cualquier nombre/slug de categoría creada desde el taller
  */
 export type CategoriaProducto = string;
 
@@ -27,7 +27,8 @@ export interface Producto {
   precio_instalacion?: number;     // Costo adicional si desea instalación en taller
   stock: number;                   // Cantidad disponible en taller
   incluye_instalacion?: boolean;   // Si esta pieza admite servicio de instalación
-  imagen_url: string;              // URL de la foto en Supabase Storage
+  imagen_url: string;              // Foto principal de portada
+  imagenes?: string[];             // Galería completa de fotos del producto
   created_at?: string;             // Marca de tiempo de registro
 }
 
