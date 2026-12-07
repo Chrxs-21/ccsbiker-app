@@ -38,7 +38,7 @@ export const INFO_MARCA = {
   instagram: '@ccsbiker',
   tiktok: '@ccsbiker_',
   // Teléfono de WhatsApp para recibir pedidos (lo ajustaremos con el número real de tu papá)
-  whatsappTelefono: '584120000000',
+  whatsappTelefono: '584164112215',
   // Regla de negocio de la app
   umbralStockCritico: 3,
 } as const;

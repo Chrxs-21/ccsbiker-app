@@ -11,7 +11,7 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import { PALETA, INFO_MARCA } from '../constants/theme';
+import { INFO_MARCA } from '../constants/theme';
 import { Producto } from '../types/product';
 
 interface Props {
@@ -24,7 +24,6 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
   if (!producto) return null;
 
   const {
-    id,
     nombre,
     descripcion,
     precio,
@@ -68,17 +67,17 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
   const total = precioUnitario * cantidad;
 
   const enviarPedidoWhatsApp = () => {
-    const detalleInstalacion = conInstalacion 
-      ? `⚙️ *Servicio:* Con instalación (+$${precio_instalacion * cantidad} USD)` 
-      : '📦 *Servicio:* Solo producto';
+    const lineaInstalacion = conInstalacion
+      ? `Instalación: Sí (+$${(precio_instalacion * cantidad).toFixed(2)} USD)\n`
+      : '';
 
     const mensaje = encodeURIComponent(
-      `¡Hola ${INFO_MARCA.nombre}! 👋 Vengo desde su catálogo web y deseo encargar:\n\n` +
-      `🏍️ *Producto:* ${nombre}\n` +
-      `🔢 *Cantidad:* ${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'}\n` +
-      `${detalleInstalacion}\n` +
-      `💰 *Total:* $${total.toFixed(2)} USD\n\n` +
-      `¿Tienen disponibilidad en taller?`
+      `Hola ${INFO_MARCA.nombre}, vengo desde su catálogo web y deseo encargar:\n\n` +
+      `Producto: ${nombre}\n` +
+      `Cantidad: ${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'}\n` +
+      `${lineaInstalacion}` +
+      `Total: $${total.toFixed(2)} USD\n\n` +
+      `Me gustaría confirmar disponibilidad y conocer más detalles del producto.`
     );
 
     const url = `https://wa.me/${INFO_MARCA.whatsappTelefono}?text=${mensaje}`;
@@ -92,7 +91,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
           
           {/* Header Superior del Modal Industrial */}
           <View style={styles.headerModal}>
-            <Text style={styles.headerCategoria}>// {categoria.toUpperCase()}</Text>
+            <Text style={styles.headerCategoria}>// FICHA TÉCNICA: {categoria.toUpperCase()}</Text>
             <TouchableOpacity style={styles.botonCerrar} onPress={onCerrar}>
               <Text style={styles.textoCerrar}>[ CERRAR ✕ ]</Text>
             </TouchableOpacity>
@@ -118,7 +117,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
               <View style={styles.filaBase}>
                 <View style={styles.cajaEstadoStock}>
                   <Text style={[styles.estadoStockTexto, esCritico && styles.estadoStockCritico]}>
-                    {esAgotado ? 'ESTADO: AGOTADO' : esCritico ? `¡ALERTA: SOLO QUEDAN ${stock}!` : `ESTADO: ${stock} DISPONIBLES`}
+                    {esAgotado ? 'ESTADO: AGOTADO' : esCritico ? `¡ALERTA: SOLO ${stock} DISP.!` : `ESTADO: ${stock} DISPONIBLES`}
                   </Text>
                 </View>
                 <Text style={styles.precioBase}>${precio.toFixed(2)}</Text>
@@ -135,14 +134,14 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
               {/* Selector de Instalación si aplica */}
               {(incluye_instalacion || categoria === 'herrajes') && !esAgotado && (
                 <View style={styles.seccionInstalacion}>
-                  <Text style={styles.etiquetaSeccion}>SERVICIO DE MONTAJE EN TALLER:</Text>
+                  <Text style={styles.etiquetaSeccion}>SERVICIO DE INSTALACIÓN:</Text>
                   <View style={styles.selectorInstalacion}>
                     <TouchableOpacity
                       style={[styles.opcionInstalacion, !conInstalacion && styles.opcionInstalacionActiva]}
                       onPress={() => setConInstalacion(false)}
                     >
                       <Text style={[styles.textoOpcion, !conInstalacion && styles.textoOpcionActiva]}>
-                        SOLO REPUESTO (${precio.toFixed(2)})
+                        SOLO PRODUCTO (${precio.toFixed(2)})
                       </Text>
                     </TouchableOpacity>
 

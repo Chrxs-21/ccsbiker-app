@@ -16,15 +16,15 @@ import {
   RefreshControl,
   Image
 } from 'react-native';
-import { PALETA, INFO_MARCA, CATEGORIAS_LISTA } from './src/constants/theme';
-import { Producto, FiltroCategoria } from './src/types/product';
+import { PALETA } from './src/constants/theme';
+import { Producto, Categoria, FiltroCategoria } from './src/types/product';
 import { obtenerProductos } from './src/services/productsService';
+import { obtenerCategorias } from './src/services/categoriesService';
 import { ProductCard } from './src/components/ProductCard';
 import { ProductDetailModal } from './src/components/ProductDetailModal';
 import { AdminView } from './src/views/AdminView';
 
 export default function App() {
-  // Detección de ruta secreta: si la URL contiene 'admin'
   const [esRutaAdmin, setEsRutaAdmin] = useState<boolean>(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       return window.location.hash.includes('admin') || window.location.pathname.includes('admin');
@@ -33,13 +33,13 @@ export default function App() {
   });
 
   const [productos, setProductos] = useState<Producto[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [cargando, setCargando] = useState<boolean>(true);
   const [refrescando, setRefrescando] = useState<boolean>(false);
   const [categoriaActiva, setCategoriaActiva] = useState<FiltroCategoria>('todas');
   const [busqueda, setBusqueda] = useState<string>('');
   const [productoSeleccionado, setProductoSeleccionado] = useState<Producto | null>(null);
 
-  // Escuchar cambios de URL en la barra del navegador
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const verificarHash = () => {
@@ -59,8 +59,12 @@ export default function App() {
   const cargarInventario = async () => {
     try {
       setCargando(true);
-      const data = await obtenerProductos(categoriaActiva);
-      setProductos(data);
+      const [prods, cats] = await Promise.all([
+        obtenerProductos(categoriaActiva),
+        obtenerCategorias(),
+      ]);
+      setProductos(prods);
+      setCategorias(cats);
     } catch (err) {
       console.error(err);
     } finally {
@@ -72,8 +76,12 @@ export default function App() {
     if (refrescando) return;
     try {
       setRefrescando(true);
-      const data = await obtenerProductos(categoriaActiva);
-      setProductos(data);
+      const [prods, cats] = await Promise.all([
+        obtenerProductos(categoriaActiva),
+        obtenerCategorias(),
+      ]);
+      setProductos(prods);
+      setCategorias(cats);
     } catch (err) {
       console.error(err);
     } finally {
@@ -89,6 +97,14 @@ export default function App() {
     Linking.openURL('https://tiktok.com/@ccsbiker_').catch(() => {});
   };
 
+  const manejarBusquedaSubmit = () => {
+    const textoLimpio = busqueda.trim().toLowerCase();
+    if (textoLimpio === 'admin' || textoLimpio === 'taller' || textoLimpio === '#admin') {
+      setBusqueda('');
+      setEsRutaAdmin(true);
+    }
+  };
+
   const productosFiltrados = useMemo(() => {
     if (!busqueda.trim()) return productos;
     const termino = busqueda.toLowerCase();
@@ -98,7 +114,14 @@ export default function App() {
     );
   }, [productos, busqueda]);
 
-  // Si la URL contiene '#admin' cargamos el Panel Privado del Taller
+  // Lista combinada de pestañas: "Todos" + categorías dinámicas desde Supabase
+  const tabsCategorias = useMemo(() => {
+    return [
+      { id: 'todas', slug: 'todas', nombre: 'Todos' },
+      ...categorias,
+    ];
+  }, [categorias]);
+
   if (esRutaAdmin) {
     return (
       <SafeAreaView style={styles.contenedor}>
@@ -108,6 +131,7 @@ export default function App() {
             if (Platform.OS === 'web' && typeof window !== 'undefined') {
               window.location.hash = '';
             }
+            setCategoriaActiva('todas');
             setEsRutaAdmin(false);
           }} 
         />
@@ -115,9 +139,6 @@ export default function App() {
     );
   }
 
-  // ==========================================
-  // VISTA PÚBLICA DE CATÁLOGO (CLIENTES)
-  // ==========================================
   const renderFooter = () => (
     <View style={styles.footer}>
       <View style={styles.footerDivisor} />
@@ -134,7 +155,9 @@ export default function App() {
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.copyright}>© {new Date().getFullYear()} CCSBIKER. Todos los derechos reservados.</Text>
+      <Text style={styles.copyright}>
+        © {new Date().getFullYear()} CCSBIKER. Todos los derechos reservados.
+      </Text>
     </View>
   );
 
@@ -142,7 +165,6 @@ export default function App() {
     <SafeAreaView style={styles.contenedor}>
       <StatusBar barStyle="light-content" backgroundColor="#070A0F" />
 
-      {/* Header Limpio con Logo Oficial */}
       <View style={styles.headerCentrado}>
         <View style={styles.contenedorLogoCircular}>
           <Image 
@@ -153,7 +175,6 @@ export default function App() {
         </View>
       </View>
 
-      {/* Buscador de repuestos */}
       <View style={styles.contenedorBuscador}>
         <TextInput
           style={styles.inputBuscador}
@@ -161,6 +182,8 @@ export default function App() {
           placeholderTextColor="#64748B"
           value={busqueda}
           onChangeText={setBusqueda}
+          returnKeyType="search"
+          onSubmitEditing={manejarBusquedaSubmit}
         />
         {busqueda.length > 0 && (
           <TouchableOpacity onPress={() => setBusqueda('')} style={styles.botonLimpiarBusqueda}>
@@ -169,19 +192,19 @@ export default function App() {
         )}
       </View>
 
-      {/* Selector de Categorías */}
+      {/* Selector de Categorías Dinámicas */}
       <View style={styles.contenedorCategorias}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollCategorias}>
-          {CATEGORIAS_LISTA.map((cat) => {
-            const activa = categoriaActiva === cat.id;
+          {tabsCategorias.map((cat) => {
+            const activa = categoriaActiva === cat.slug;
             return (
               <TouchableOpacity
                 key={cat.id}
                 style={[styles.botonCategoria, activa && styles.botonCategoriaActiva]}
-                onPress={() => setCategoriaActiva(cat.id as FiltroCategoria)}
+                onPress={() => setCategoriaActiva(cat.slug as FiltroCategoria)}
               >
                 <Text style={[styles.textoCategoria, activa && styles.textoCategoriaActiva]}>
-                  {cat.label.toUpperCase()}
+                  {cat.nombre.toUpperCase()}
                 </Text>
               </TouchableOpacity>
             );
@@ -189,7 +212,6 @@ export default function App() {
         </ScrollView>
       </View>
 
-      {/* Catálogo */}
       {cargando ? (
         <View style={styles.centro}>
           <ActivityIndicator size="large" color={PALETA.naranjaPrimario} />
@@ -221,7 +243,6 @@ export default function App() {
         />
       )}
 
-      {/* Modal de Detalle */}
       <ProductDetailModal
         producto={productoSeleccionado}
         visible={!!productoSeleccionado}
