@@ -4,7 +4,7 @@ import { Producto, FiltroCategoria } from '../types/product';
 
 /**
  * Obtiene el listado de productos desde Supabase
- * Permite filtrar por categoría o traer todo el catálogo
+ * Permite filtrar por categoría (incluso si el producto pertenece a varias)
  */
 export async function obtenerProductos(categoria: FiltroCategoria = 'todas'): Promise<Producto[]> {
   try {
@@ -14,7 +14,7 @@ export async function obtenerProductos(categoria: FiltroCategoria = 'todas'): Pr
       .order('created_at', { ascending: false });
 
     if (categoria !== 'todas') {
-      query = query.eq('categoria', categoria);
+      query = query.contains('categorias', [categoria]);
     }
 
     const { data, error } = await query;
@@ -37,19 +37,15 @@ export async function obtenerProductos(categoria: FiltroCategoria = 'todas'): Pr
  */
 export async function subirImagenProducto(uri: string, mimeType?: string | null): Promise<string> {
   try {
-    // 1. Leemos el archivo local y lo convertimos en ArrayBuffer compatible con Web y Móvil
     const respuesta = await fetch(uri);
     const arrayBuffer = await respuesta.arrayBuffer();
 
-    // 2. Determinamos la extensión y tipo de contenido real de la imagen
     const tipoContenido = mimeType || 'image/jpeg';
     const extensionBruta = tipoContenido.split('/')[1] || 'jpg';
     const extension = extensionBruta === 'jpeg' ? 'jpg' : extensionBruta.split('+')[0];
 
-    // 3. Generamos un nombre único para no sobrescribir otras fotos
     const nombreArchivo = `pieza-${Date.now()}-${Math.floor(Math.random() * 1000)}.${extension}`;
 
-    // 4. Subimos al bucket 'productos'
     const { error: errorSubida } = await supabase.storage
       .from('productos')
       .upload(nombreArchivo, arrayBuffer, {
@@ -62,7 +58,6 @@ export async function subirImagenProducto(uri: string, mimeType?: string | null)
       throw errorSubida;
     }
 
-    // 5. Obtenemos la URL pública para guardarla en la tabla de productos
     const { data } = supabase.storage
       .from('productos')
       .getPublicUrl(nombreArchivo);
@@ -140,7 +135,7 @@ export async function crearProducto(
 }
 
 /**
- * Actualiza los datos completos de un producto existente (nombre, precio, foto, stock, etc.)
+ * Actualiza los datos completos de un producto existente
  */
 export async function actualizarProducto(
   id: string,

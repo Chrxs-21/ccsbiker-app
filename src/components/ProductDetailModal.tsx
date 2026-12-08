@@ -29,6 +29,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     precio,
     stock,
     categoria,
+    categorias,
     imagen_url,
     imagenes = [],
     precio_instalacion = 10,
@@ -46,6 +47,10 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     }
     return imagen_url ? [imagen_url] : [];
   }, [imagenes, imagen_url]);
+
+  const listaCategorias = useMemo(() => {
+    return categorias && categorias.length > 0 ? categorias : [categoria];
+  }, [categorias, categoria]);
 
   useEffect(() => {
     setCantidad(1);
@@ -111,7 +116,9 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
           
           {/* Header Superior del Modal Industrial */}
           <View style={styles.headerModal}>
-            <Text style={styles.headerCategoria}>// FICHA TÉCNICA: {categoria.toUpperCase()}</Text>
+            <Text style={styles.headerCategoria} numberOfLines={1}>
+              // FICHA TÉCNICA: {listaCategorias.join(' · ').toUpperCase()}
+            </Text>
             <TouchableOpacity style={styles.botonCerrar} onPress={onCerrar}>
               <Text style={styles.textoCerrar}>[ CERRAR ✕ ]</Text>
             </TouchableOpacity>
@@ -189,7 +196,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 </View>
               ) : null}
 
-              {(incluye_instalacion || categoria === 'herrajes') && !esAgotado && (
+              {(incluye_instalacion || listaCategorias.includes('herrajes')) && !esAgotado && (
                 <View style={styles.seccionInstalacion}>
                   <Text style={styles.etiquetaSeccion}>SERVICIO DE INSTALACIÓN:</Text>
                   <View style={styles.selectorInstalacion}>
@@ -298,8 +305,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#151D2A',
     borderBottomWidth: 1,
     borderBottomColor: '#252F42',
+    gap: 8,
   },
   headerCategoria: {
+    flex: 1,
     color: '#FF6B00',
     fontSize: 11,
     fontWeight: '900',

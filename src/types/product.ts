@@ -22,7 +22,8 @@ export interface Producto {
   id: string;                      // Identificador único (UUID de Supabase)
   nombre: string;                  // Ej: "Parrilla Reforzada Keeway RKF"
   descripcion: string;             // Compatibilidad y detalles técnicos
-  categoria: CategoriaProducto;    // Slug de la categoría
+  categoria: CategoriaProducto;    // Categoría principal (compatibilidad)
+  categorias?: CategoriaProducto[]; // Lista completa de categorías del producto
   precio: number;                  // Precio base del repuesto en USD
   precio_instalacion?: number;     // Costo adicional si desea instalación en taller
   stock: number;                   // Cantidad disponible en taller

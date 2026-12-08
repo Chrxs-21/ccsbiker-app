@@ -52,7 +52,7 @@ export async function crearCategoria(nombre: string): Promise<Categoria> {
 }
 
 /**
- * Renombra una categoría existente y actualiza los productos asociados
+ * Renombra una categoría existente y actualiza los productos que la contienen
  */
 export async function actualizarCategoria(
   id: string,
@@ -81,31 +81,52 @@ export async function actualizarCategoria(
     throw error;
   }
 
-  // 2. Sincronizamos los productos que usaban el nombre anterior
+  // 2. Sincronizamos todos los productos que tengan esta categoría en su arreglo
   if (viejoSlug !== nuevoSlug) {
-    const { error: errorProductos } = await supabase
+    const { data: productosAfectados, error: errorBuscar } = await supabase
+      .from('productos')
+      .select('id, categoria, categorias')
+      .contains('categorias', [viejoSlug]);
+
+    if (errorBuscar) {
+      throw errorBuscar;
+    }
+
+    if (productosAfectados && productosAfectados.length > 0) {
+      await Promise.all(
+        productosAfectados.map(prod => {
+          const listaActual: string[] = prod.categorias || [];
+          const nuevaLista = Array.from(
+            new Set(listaActual.map(c => (c === viejoSlug ? nuevoSlug : c)))
+          );
+          const nuevaPrincipal = prod.categoria === viejoSlug ? nuevoSlug : prod.categoria;
+
+          return supabase
+            .from('productos')
+            .update({ categoria: nuevaPrincipal, categorias: nuevaLista })
+            .eq('id', prod.id);
+        })
+      );
+    }
+
+    // Respaldo para el campo principal si existiera alguno sin arreglo
+    await supabase
       .from('productos')
       .update({ categoria: nuevoSlug })
       .eq('categoria', viejoSlug);
-
-    if (errorProductos) {
-      console.error('Error al migrar productos a nueva categoría:', errorProductos.message);
-      throw errorProductos;
-    }
   }
 
   return data as Categoria;
 }
 
 /**
- * Elimina una categoría (protege si aún tiene productos asignados)
+ * Elimina una categoría (protege si algún producto la tiene asignada)
  */
 export async function eliminarCategoria(id: string, slug: string): Promise<boolean> {
-  // 1. Verificamos que no haya productos usando esta categoría
   const { count, error: errorConteo } = await supabase
     .from('productos')
     .select('id', { count: 'exact', head: true })
-    .eq('categoria', slug);
+    .contains('categorias', [slug]);
 
   if (errorConteo) {
     throw errorConteo;
@@ -113,11 +134,10 @@ export async function eliminarCategoria(id: string, slug: string): Promise<boole
 
   if (count && count > 0) {
     throw new Error(
-      `No puedes borrarla porque hay ${count} producto(s) en esta categoría. Cámbiales la categoría primero.`
+      `No puedes borrarla porque hay ${count} producto(s) con esta categoría. Desmárcala en esos productos primero.`
     );
   }
 
-  // 2. Eliminamos la categoría si está vacía
   const { error } = await supabase
     .from('categorias')
     .delete()

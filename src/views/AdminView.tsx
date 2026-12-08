@@ -69,7 +69,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
   const [modalAbierto, setModalAbierto] = useState<boolean>(false);
   const [productoEnEdicion, setProductoEnEdicion] = useState<Producto | null>(null);
   const [formNombre, setFormNombre] = useState<string>('');
-  const [formCategoria, setFormCategoria] = useState<CategoriaProducto>('herrajes');
+  const [formCategorias, setFormCategorias] = useState<CategoriaProducto[]>(['herrajes']);
   const [formPrecio, setFormPrecio] = useState<string>('');
   const [formStock, setFormStock] = useState<string>('');
   const [formInstalacion, setFormInstalacion] = useState<boolean>(true);
@@ -171,7 +171,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     }
   };
 
-  // Selector de múltiples fotos desde galería o PC
   const elegirFotosGaleria = async () => {
     try {
       setErrorFormulario(null);
@@ -218,6 +217,13 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     });
   };
 
+  // Alternar selección múltiple de categorías para el producto
+  const toggleCategoriaProducto = (slug: string) => {
+    setFormCategorias(prev =>
+      prev.includes(slug) ? prev.filter(c => c !== slug) : [...prev, slug]
+    );
+  };
+
   // ==========================================
   // ACCIONES DE CATEGORÍAS (CREAR / EDITAR / BORRAR)
   // ==========================================
@@ -231,7 +237,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
       setErrorCategoria(null);
       const creada = await crearCategoria(nuevaCategoriaNombre);
       await recargarCategorias();
-      setFormCategoria(creada.slug);
+      setFormCategorias(prev => (prev.includes(creada.slug) ? prev : [...prev, creada.slug]));
       setNuevaCategoriaNombre('');
     } catch (e: any) {
       setErrorCategoria(e.message || 'No se pudo crear la categoría.');
@@ -254,9 +260,9 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
         categoriaEditando.slug,
         nombreEditandoCategoria
       );
-      if (formCategoria === categoriaEditando.slug) {
-        setFormCategoria(actualizada.slug);
-      }
+      setFormCategorias(prev =>
+        prev.map(c => (c === categoriaEditando.slug ? actualizada.slug : c))
+      );
       setCategoriaEditando(null);
       setNombreEditandoCategoria('');
       await cargarInventarioTaller();
@@ -272,10 +278,8 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
       setProcesandoCategoria(true);
       setErrorCategoria(null);
       await eliminarCategoria(cat.id, cat.slug);
-      const restantes = await recargarCategorias();
-      if (formCategoria === cat.slug) {
-        setFormCategoria(restantes[0]?.slug || '');
-      }
+      await recargarCategorias();
+      setFormCategorias(prev => prev.filter(c => c !== cat.slug));
       if (categoriaEditando?.id === cat.id) {
         setCategoriaEditando(null);
       }
@@ -289,7 +293,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
   const abrirModalCrear = () => {
     setProductoEnEdicion(null);
     setFormNombre('');
-    setFormCategoria(categorias[0]?.slug || 'herrajes');
+    setFormCategorias(categorias[0]?.slug ? [categorias[0].slug] : ['herrajes']);
     setFormPrecio('');
     setFormStock('1');
     setFormInstalacion(true);
@@ -306,13 +310,20 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
   const abrirModalEditar = (prod: Producto) => {
     setProductoEnEdicion(prod);
     setFormNombre(prod.nombre);
-    setFormCategoria(prod.categoria);
+
+    const catsProducto =
+      prod.categorias && prod.categorias.length > 0
+        ? prod.categorias
+        : prod.categoria
+        ? [prod.categoria]
+        : [];
+    setFormCategorias(catsProducto);
+
     setFormPrecio(prod.precio.toString());
     setFormStock(prod.stock.toString());
     setFormInstalacion(!!prod.incluye_instalacion);
     setFormPrecioInstalacion((prod.precio_instalacion ?? 10).toString());
 
-    // Cargamos todas las fotos existentes del producto
     const urlsExistentes =
       prod.imagenes && prod.imagenes.length > 0
         ? prod.imagenes.filter(Boolean)
@@ -342,8 +353,8 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
       return;
     }
 
-    if (!formCategoria) {
-      setErrorFormulario('Debes seleccionar o crear una categoría.');
+    if (formCategorias.length === 0) {
+      setErrorFormulario('Debes seleccionar al menos una categoría para el producto.');
       return;
     }
 
@@ -361,7 +372,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
       setGuardandoForm(true);
       setErrorFormulario(null);
 
-      // Subimos a Supabase Storage únicamente las fotos nuevas, conservando el orden
       const urlsFinales = await Promise.all(
         formFotos.map(async foto => {
           if (foto.esNueva) {
@@ -373,7 +383,8 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
 
       const payload = {
         nombre: formNombre.trim(),
-        categoria: formCategoria,
+        categoria: formCategorias[0],
+        categorias: formCategorias,
         precio: precioNum,
         stock: stockFinal,
         incluye_instalacion: formInstalacion,
@@ -422,9 +433,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     });
   }, [productos, busqueda, filtroAlerta]);
 
-  // ==========================================
-  // PANTALLA 1: BLOQUEO POR CONTRASEÑA
-  // ==========================================
   if (verificandoSesion) {
     return (
       <View style={styles.pantallaCentro}>
@@ -489,9 +497,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     );
   }
 
-  // ==========================================
-  // PANTALLA 2: PANEL DE CONTROL DE TALLER
-  // ==========================================
   return (
     <View style={styles.contenedor}>
       <View style={styles.topBar}>
@@ -568,6 +573,10 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
             const esAgotado = item.stock === 0;
             const confirmando = idConfirmandoEliminar === item.id;
             const cantidadFotos = item.imagenes?.length || (item.imagen_url ? 1 : 0);
+            const listaCats =
+              item.categorias && item.categorias.length > 0
+                ? item.categorias
+                : [item.categoria];
 
             return (
               <View style={[styles.filaProducto, esCritico && styles.filaProductoCritica]}>
@@ -580,8 +589,8 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
                     </View>
                   )}
                   <View style={styles.textosFila}>
-                    <Text style={styles.categoriaTag}>
-                      // {item.categoria.toUpperCase()} · {cantidadFotos} {cantidadFotos === 1 ? 'FOTO' : 'FOTOS'}
+                    <Text style={styles.categoriaTag} numberOfLines={1}>
+                      // {listaCats.join(' · ').toUpperCase()} · {cantidadFotos} {cantidadFotos === 1 ? 'FOTO' : 'FOTOS'}
                     </Text>
                     <Text style={styles.nombrePieza} numberOfLines={1}>{item.nombre}</Text>
                     <Text style={styles.precioPieza}>${item.precio.toFixed(2)} USD</Text>
@@ -663,7 +672,6 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
             </View>
 
             <ScrollView contentContainerStyle={styles.modalForm}>
-              {/* Galería de Múltiples Fotos */}
               <Text style={styles.labelForm}>
                 FOTOS DEL PRODUCTO ({formFotos.length}) {formFotos.length > 1 ? '· TOCA UNA PARA PORTADA' : ''}:
               </Text>
@@ -733,9 +741,9 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
                 onChangeText={setFormNombre}
               />
 
-              {/* SECCIÓN DE CATEGORÍA CON GESTOR DINÁMICO */}
+              {/* SECCIÓN DE MÚLTIPLES CATEGORÍAS + GESTOR */}
               <View style={styles.headerCategoriaForm}>
-                <Text style={styles.labelForm}>CATEGORÍA:</Text>
+                <Text style={styles.labelForm}>CATEGORÍAS (PUEDES ELEGIR VARIAS):</Text>
                 <TouchableOpacity
                   style={styles.btnToggleGestion}
                   onPress={() => {
@@ -745,22 +753,22 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
                   }}
                 >
                   <Text style={styles.textoToggleGestion}>
-                    {gestionandoCategorias ? '✓ LISTO' : '⚙ CREAR / EDITAR CATEGORÍAS'}
+                    {gestionandoCategorias ? '✓ LISTO' : '⚙ CREAR / EDITAR'}
                   </Text>
                 </TouchableOpacity>
               </View>
 
               <View style={styles.categoriaBotones}>
                 {categorias.map(cat => {
-                  const activa = formCategoria === cat.slug;
+                  const activa = formCategorias.includes(cat.slug);
                   return (
                     <TouchableOpacity
                       key={cat.id}
                       style={[styles.btnCatSelector, activa && styles.btnCatSelectorActivo]}
-                      onPress={() => setFormCategoria(cat.slug)}
+                      onPress={() => toggleCategoriaProducto(cat.slug)}
                     >
                       <Text style={[styles.textoCatSelector, activa && styles.textoCatSelectorActivo]}>
-                        {cat.nombre.toUpperCase()}
+                        {activa ? `✓ ${cat.nombre.toUpperCase()}` : cat.nombre.toUpperCase()}
                       </Text>
                     </TouchableOpacity>
                   );

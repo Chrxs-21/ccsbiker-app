@@ -16,10 +16,12 @@ interface Props {
 }
 
 export const ProductCard: React.FC<Props> = ({ producto, onPress }) => {
-  const { nombre, precio, stock, categoria, imagen_url, incluye_instalacion } = producto;
+  const { nombre, precio, stock, categoria, categorias, imagen_url, incluye_instalacion } = producto;
   
   const estaDisponible = stock > 0;
-  const esPocoStock = estaDisponible && stock <= 3; // Alerta en rojo si quedan 3 o menos
+  const esPocoStock = estaDisponible && stock <= 3;
+  const listaCategorias =
+    categorias && categorias.length > 0 ? categorias : [categoria];
 
   return (
     <TouchableOpacity 
@@ -27,10 +29,10 @@ export const ProductCard: React.FC<Props> = ({ producto, onPress }) => {
       onPress={onPress}
       activeOpacity={0.88}
     >
-      {/* Barra superior técnica (Categoría y Estado simple de disponibilidad) */}
+      {/* Barra superior técnica */}
       <View style={styles.headerTecnico}>
-        <Text style={styles.categoriaTexto}>
-          // {categoria.toUpperCase()}
+        <Text style={styles.categoriaTexto} numberOfLines={1}>
+          // {listaCategorias.join(' · ').toUpperCase()}
         </Text>
 
         <Text style={[
@@ -69,7 +71,6 @@ export const ProductCard: React.FC<Props> = ({ producto, onPress }) => {
           )}
         </View>
 
-        {/* Botón de acción */}
         <View style={styles.botonVerDetalle}>
           <Text style={styles.botonTexto}>VER DETALLES Y ENCARGAR →</Text>
         </View>
@@ -98,26 +99,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#151D2A',
     borderBottomWidth: 1,
     borderBottomColor: '#252F42',
+    gap: 8,
   },
   categoriaTexto: {
+    flex: 1,
     color: '#FF6B00',
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.8,
   },
-  // Estados de Disponibilidad
   badgeDisponibilidad: {
-    color: '#10B981', // Verde disponible
+    color: '#10B981',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.3,
   },
   badgePocoStock: {
-    color: '#FF4444', // Rojo alerta si stock <= 3
+    color: '#FF4444',
   },
   badgeAgotado: {
-    color: '#6B7280', // Gris no disponible
+    color: '#6B7280',
   },
   contenedorFoto: {
     width: '100%',
