@@ -73,7 +73,9 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
   const [formPrecio, setFormPrecio] = useState<string>('');
   const [formStock, setFormStock] = useState<string>('');
   const [formInstalacion, setFormInstalacion] = useState<boolean>(true);
+  const [formInstalacionGratis, setFormInstalacionGratis] = useState<boolean>(false);
   const [formPrecioInstalacion, setFormPrecioInstalacion] = useState<string>('10');
+  const [formDeliveryGratis, setFormDeliveryGratis] = useState<boolean>(false);
   const [formFotos, setFormFotos] = useState<FotoItem[]>([]);
   const [formDescripcion, setFormDescripcion] = useState<string>('');
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
@@ -224,6 +226,16 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     );
   };
 
+  // Alternar switch de Instalación GRATIS
+  const toggleInstalacionGratis = (esGratis: boolean) => {
+    setFormInstalacionGratis(esGratis);
+    if (esGratis) {
+      setFormPrecioInstalacion('0');
+    } else if (!formPrecioInstalacion || parseFloat(formPrecioInstalacion) <= 0) {
+      setFormPrecioInstalacion('10');
+    }
+  };
+
   // ==========================================
   // ACCIONES DE CATEGORÍAS (CREAR / EDITAR / BORRAR)
   // ==========================================
@@ -297,7 +309,9 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
     setFormPrecio('');
     setFormStock('1');
     setFormInstalacion(true);
+    setFormInstalacionGratis(false);
     setFormPrecioInstalacion('10');
+    setFormDeliveryGratis(false);
     setFormFotos([]);
     setFormDescripcion('');
     setErrorFormulario(null);
@@ -321,8 +335,13 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
 
     setFormPrecio(prod.precio.toString());
     setFormStock(prod.stock.toString());
-    setFormInstalacion(!!prod.incluye_instalacion);
-    setFormPrecioInstalacion((prod.precio_instalacion ?? 10).toString());
+
+    const tieneInst = !!prod.incluye_instalacion;
+    const precioInst = Number(prod.precio_instalacion ?? 10);
+    setFormInstalacion(tieneInst);
+    setFormInstalacionGratis(tieneInst && precioInst <= 0);
+    setFormPrecioInstalacion((tieneInst ? precioInst : 10).toString());
+    setFormDeliveryGratis(!!prod.delivery_gratis);
 
     const urlsExistentes =
       prod.imagenes && prod.imagenes.length > 0
@@ -366,7 +385,9 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
 
     const stockNum = parseInt(formStock, 10);
     const stockFinal = isNaN(stockNum) || stockNum < 0 ? 0 : stockNum;
-    const instalacionNum = parseFloat(formPrecioInstalacion) || 0;
+    const instalacionNum = formInstalacionGratis
+      ? 0
+      : Math.max(0, parseFloat(formPrecioInstalacion) || 0);
 
     try {
       setGuardandoForm(true);
@@ -389,6 +410,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
         stock: stockFinal,
         incluye_instalacion: formInstalacion,
         precio_instalacion: formInstalacion ? instalacionNum : 0,
+        delivery_gratis: formDeliveryGratis,
         imagen_url: urlsFinales[0] || '',
         imagenes: urlsFinales,
         descripcion: formDescripcion.trim(),
@@ -890,7 +912,7 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
               <View style={styles.cajaSwitchInstalacion}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.labelSwitch}>¿DISPONIBLE PARA INSTALAR EN TALLER?</Text>
-                  <Text style={styles.subLabelSwitch}>Permite al cliente sumar costo de montaje</Text>
+                  <Text style={styles.subLabelSwitch}>Permite al cliente incluir instalación</Text>
                 </View>
                 <Switch
                   value={formInstalacion}
@@ -901,18 +923,48 @@ export const AdminView: React.FC<Props> = ({ alSalir }) => {
               </View>
 
               {formInstalacion && (
-                <View>
-                  <Text style={styles.labelForm}>COSTO ADICIONAL DE INSTALACIÓN ($ USD):</Text>
-                  <TextInput
-                    style={styles.inputForm}
-                    placeholder="10.00"
-                    placeholderTextColor="#64748B"
-                    keyboardType="numeric"
-                    value={formPrecioInstalacion}
-                    onChangeText={setFormPrecioInstalacion}
-                  />
-                </View>
+                <>
+                  <View style={styles.cajaSwitchInstalacion}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.labelSwitch}>¿INSTALACIÓN GRATIS?</Text>
+                      <Text style={styles.subLabelSwitch}>Actívalo para mostrar INSTALACIÓN GRATIS ($0)</Text>
+                    </View>
+                    <Switch
+                      value={formInstalacionGratis}
+                      onValueChange={toggleInstalacionGratis}
+                      trackColor={{ false: '#252F42', true: '#15803D' }}
+                      thumbColor={formInstalacionGratis ? '#22C55E' : '#94A3B8'}
+                    />
+                  </View>
+
+                  {!formInstalacionGratis && (
+                    <View>
+                      <Text style={styles.labelForm}>COSTO ADICIONAL DE INSTALACIÓN ($ USD):</Text>
+                      <TextInput
+                        style={styles.inputForm}
+                        placeholder="10.00"
+                        placeholderTextColor="#64748B"
+                        keyboardType="numeric"
+                        value={formPrecioInstalacion}
+                        onChangeText={setFormPrecioInstalacion}
+                      />
+                    </View>
+                  )}
+                </>
               )}
+
+              <View style={styles.cajaSwitchInstalacion}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.labelSwitch}>¿DELIVERY GRATIS?</Text>
+                  <Text style={styles.subLabelSwitch}>Muestra la etiqueta DELIVERY GRATIS en tarjeta y ficha</Text>
+                </View>
+                <Switch
+                  value={formDeliveryGratis}
+                  onValueChange={setFormDeliveryGratis}
+                  trackColor={{ false: '#252F42', true: '#15803D' }}
+                  thumbColor={formDeliveryGratis ? '#22C55E' : '#94A3B8'}
+                />
+              </View>
 
               <Text style={styles.labelForm}>DESCRIPCIÓN Y COMPATIBILIDAD:</Text>
               <TextInput

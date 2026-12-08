@@ -1,12 +1,12 @@
 // src/components/ProductCard.tsx
 import React from 'react';
-import { 
-  StyleSheet, 
-  Text, 
-  View, 
-  Image, 
-  TouchableOpacity, 
-  Platform 
+import {
+  StyleSheet,
+  Text,
+  View,
+  Image,
+  TouchableOpacity,
+  Platform,
 } from 'react-native';
 import { Producto } from '../types/product';
 
@@ -16,41 +16,51 @@ interface Props {
 }
 
 export const ProductCard: React.FC<Props> = ({ producto, onPress }) => {
-  const { nombre, precio, stock, categoria, categorias, imagen_url, incluye_instalacion } = producto;
-  
+  const {
+    nombre,
+    precio,
+    stock,
+    imagen_url,
+    incluye_instalacion,
+    precio_instalacion,
+    delivery_gratis,
+  } = producto;
+
   const estaDisponible = stock > 0;
   const esPocoStock = estaDisponible && stock <= 3;
-  const listaCategorias =
-    categorias && categorias.length > 0 ? categorias : [categoria];
+
+  const tieneInstalacion = Boolean(incluye_instalacion);
+  const instalacionGratis = tieneInstalacion && Number(precio_instalacion ?? 0) <= 0;
+  const tieneDeliveryGratis = Boolean(delivery_gratis);
 
   return (
-    <TouchableOpacity 
-      style={styles.cardIndustrial} 
+    <TouchableOpacity
+      style={styles.cardIndustrial}
       onPress={onPress}
       activeOpacity={0.88}
     >
-      {/* Barra superior técnica */}
+      {/* Barra superior compacta solo con disponibilidad */}
       <View style={styles.headerTecnico}>
-        <Text style={styles.categoriaTexto} numberOfLines={1}>
-          // {listaCategorias.join(' · ').toUpperCase()}
-        </Text>
-
-        <Text style={[
-          styles.badgeDisponibilidad,
-          !estaDisponible && styles.badgeAgotado,
-          esPocoStock && styles.badgePocoStock
-        ]}>
-          {estaDisponible 
-            ? (esPocoStock ? '● DISPONIBLE (ÚLTIMAS UNIDADES)' : '● DISPONIBLE') 
-            : '✕ NO DISPONIBLE'
-          }
+        <Text
+          style={[
+            styles.badgeDisponibilidad,
+            !estaDisponible && styles.badgeAgotado,
+            esPocoStock && styles.badgePocoStock,
+          ]}
+          numberOfLines={1}
+        >
+          {estaDisponible
+            ? esPocoStock
+              ? '● ÚLTIMAS UNIDADES'
+              : '● DISPONIBLE'
+            : '✕ NO DISPONIBLE'}
         </Text>
       </View>
 
-      {/* Foto del accesorio */}
+      {/* Foto cuadrada adaptable sin recorte */}
       <View style={styles.contenedorFoto}>
         {imagen_url ? (
-          <Image source={{ uri: imagen_url }} style={styles.imagen} resizeMode="cover" />
+          <Image source={{ uri: imagen_url }} style={styles.imagen} resizeMode="contain" />
         ) : (
           <View style={styles.sinFoto}>
             <Text style={styles.sinFotoTexto}>CCSBIKER</Text>
@@ -58,21 +68,37 @@ export const ProductCard: React.FC<Props> = ({ producto, onPress }) => {
         )}
       </View>
 
-      {/* Datos del producto */}
+      {/* Cuerpo compacto de tarjeta */}
       <View style={styles.cuerpo}>
-        <Text style={styles.nombre}>{nombre.toUpperCase()}</Text>
+        <View>
+          <Text style={styles.nombre} numberOfLines={2}>
+            {nombre.toUpperCase()}
+          </Text>
 
-        <View style={styles.filaPrecio}>
-          <Text style={styles.precio}>${precio.toFixed(2)}</Text>
-          {incluye_instalacion && (
-            <View style={styles.cajaInstalacion}>
-              <Text style={styles.textoInstalacion}>⚙ INSTALACIÓN DISPONIBLE</Text>
+          {(tieneInstalacion || tieneDeliveryGratis) && (
+            <View style={styles.contenedorBadges}>
+              {tieneInstalacion && (
+                <View style={instalacionGratis ? styles.cajaBadgeGratis : styles.cajaInstalacion}>
+                  <Text style={instalacionGratis ? styles.textoBadgeGratis : styles.textoInstalacion}>
+                    {instalacionGratis ? '⚙ INSTALACIÓN GRATIS' : '⚙ INSTALACIÓN DISPONIBLE'}
+                  </Text>
+                </View>
+              )}
+
+              {tieneDeliveryGratis && (
+                <View style={styles.cajaBadgeGratis}>
+                  <Text style={styles.textoBadgeGratis}>✓ DELIVERY GRATIS</Text>
+                </View>
+              )}
             </View>
           )}
         </View>
 
-        <View style={styles.botonVerDetalle}>
-          <Text style={styles.botonTexto}>VER DETALLES Y ENCARGAR →</Text>
+        <View style={styles.filaPrecioAccion}>
+          <Text style={styles.precio}>${precio.toFixed(2)}</Text>
+          <View style={styles.botonVerMini}>
+            <Text style={styles.botonVerMiniTexto}>VER →</Text>
+          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -81,37 +107,29 @@ export const ProductCard: React.FC<Props> = ({ producto, onPress }) => {
 
 const styles = StyleSheet.create({
   cardIndustrial: {
+    flex: 1,
     backgroundColor: '#0D1117',
     borderWidth: 2,
     borderColor: '#252F42',
-    borderRadius: 0,
-    marginBottom: 20,
-    ...(Platform.OS === 'web' 
-      ? ({ boxShadow: '4px 4px 0px #FF6B00' } as any) 
+    borderRadius: 12,
+    overflow: 'hidden',
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '4px 4px 0px #FF6B00' } as any)
       : { elevation: 4 }),
   },
   headerTecnico: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     backgroundColor: '#151D2A',
     borderBottomWidth: 1,
     borderBottomColor: '#252F42',
-    gap: 8,
-  },
-  categoriaTexto: {
-    flex: 1,
-    color: '#FF6B00',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
   },
   badgeDisponibilidad: {
     color: '#10B981',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.3,
   },
@@ -123,8 +141,11 @@ const styles = StyleSheet.create({
   },
   contenedorFoto: {
     width: '100%',
-    height: 180,
+    aspectRatio: 1,
     backgroundColor: '#070A0F',
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E2638',
+    padding: 4,
   },
   imagen: {
     width: '100%',
@@ -138,55 +159,83 @@ const styles = StyleSheet.create({
   sinFotoTexto: {
     color: '#334155',
     fontWeight: '900',
-    fontSize: 18,
+    fontSize: 14,
     letterSpacing: 2,
   },
   cuerpo: {
-    padding: 14,
+    flex: 1,
+    padding: 10,
+    justifyContent: 'space-between',
+    gap: 8,
   },
   nombre: {
     color: '#F8FAFC',
-    fontSize: 17,
+    fontSize: 13,
     fontWeight: '900',
-    letterSpacing: 0.5,
-    marginBottom: 10,
+    letterSpacing: 0.3,
+    lineHeight: 17,
   },
-  filaPrecio: {
+  contenedorBadges: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  precio: {
-    color: '#FF6B00',
-    fontSize: 24,
-    fontWeight: '900',
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginTop: 6,
   },
   cajaInstalacion: {
     backgroundColor: 'rgba(255, 107, 0, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
     borderWidth: 1,
     borderColor: 'rgba(255, 107, 0, 0.4)',
+    borderRadius: 6,
   },
   textoInstalacion: {
     color: '#FF8533',
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
-  botonVerDetalle: {
+  cajaBadgeGratis: {
+    backgroundColor: 'rgba(22, 163, 74, 0.16)',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: '#22C55E',
+    borderRadius: 6,
+  },
+  textoBadgeGratis: {
+    color: '#4ADE80',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+  filaPrecioAccion: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#171E2B',
+    gap: 6,
+  },
+  precio: {
+    color: '#FF6B00',
+    fontSize: 18,
+    fontWeight: '900',
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  botonVerMini: {
     backgroundColor: '#171E2B',
     borderWidth: 1,
     borderColor: '#FF6B00',
-    paddingVertical: 10,
-    alignItems: 'center',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
-  botonTexto: {
+  botonVerMiniTexto: {
     color: '#F8FAFC',
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
 });
