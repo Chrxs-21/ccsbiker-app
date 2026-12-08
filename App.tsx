@@ -178,7 +178,7 @@ export default function App() {
       <View style={styles.contenedorBuscador}>
         <TextInput
           style={styles.inputBuscador}
-          placeholder="Buscar repuesto o moto (Keeway, V-Strom, burro...)"
+          placeholder="Buscar producto..."
           placeholderTextColor="#64748B"
           value={busqueda}
           onChangeText={setBusqueda}
