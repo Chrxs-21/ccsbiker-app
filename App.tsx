@@ -1,12 +1,12 @@
 // App.tsx
 import React, { useEffect, useState, useMemo } from 'react';
-import { 
-  StyleSheet, 
-  Text, 
-  View, 
-  FlatList, 
-  ActivityIndicator, 
-  SafeAreaView, 
+import {
+  StyleSheet,
+  Text,
+  View,
+  FlatList,
+  ActivityIndicator,
+  SafeAreaView,
   StatusBar,
   TouchableOpacity,
   TextInput,
@@ -14,7 +14,8 @@ import {
   Platform,
   Linking,
   RefreshControl,
-  Image
+  Image,
+  useWindowDimensions,
 } from 'react-native';
 import { PALETA } from './src/constants/theme';
 import { Producto, Categoria, FiltroCategoria } from './src/types/product';
@@ -25,6 +26,10 @@ import { ProductDetailModal } from './src/components/ProductDetailModal';
 import { AdminView } from './src/views/AdminView';
 
 export default function App() {
+  const { width } = useWindowDimensions();
+  const numColumnas = width >= 1024 ? 4 : width >= 640 ? 3 : 2;
+  const anchoColumna = numColumnas === 4 ? '25%' : numColumnas === 3 ? '33.3333%' : '50%';
+
   const [esRutaAdmin, setEsRutaAdmin] = useState<boolean>(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       return window.location.hash.includes('admin') || window.location.pathname.includes('admin');
@@ -108,9 +113,10 @@ export default function App() {
   const productosFiltrados = useMemo(() => {
     if (!busqueda.trim()) return productos;
     const termino = busqueda.toLowerCase();
-    return productos.filter(p => 
-      p.nombre.toLowerCase().includes(termino) || 
-      (p.descripcion && p.descripcion.toLowerCase().includes(termino))
+    return productos.filter(
+      (p) =>
+        p.nombre.toLowerCase().includes(termino) ||
+        (p.descripcion && p.descripcion.toLowerCase().includes(termino))
     );
   }, [productos, busqueda]);
 
@@ -126,14 +132,14 @@ export default function App() {
     return (
       <SafeAreaView style={styles.contenedor}>
         <StatusBar barStyle="light-content" backgroundColor="#070A0F" />
-        <AdminView 
+        <AdminView
           alSalir={() => {
             if (Platform.OS === 'web' && typeof window !== 'undefined') {
               window.location.hash = '';
             }
             setCategoriaActiva('todas');
             setEsRutaAdmin(false);
-          }} 
+          }}
         />
       </SafeAreaView>
     );
@@ -144,7 +150,7 @@ export default function App() {
       <View style={styles.footerDivisor} />
       <Text style={styles.footerTitulo}>CCS BIKER · CARACAS</Text>
       <Text style={styles.footerSubtitulo}>Accesorios, Herrajes e Instalaciones para Motos</Text>
-      
+
       <View style={styles.redesFila}>
         <TouchableOpacity style={styles.botonRedSocial} onPress={abrirInstagram}>
           <Text style={styles.textoRedSocial}>📸 Instagram @ccsbiker</Text>
@@ -167,9 +173,9 @@ export default function App() {
 
       <View style={styles.headerCentrado}>
         <View style={styles.contenedorLogoCircular}>
-          <Image 
-            source={require('./assets/logo.png')} 
-            style={styles.logoImagen} 
+          <Image
+            source={require('./assets/logo.png')}
+            style={styles.logoImagen}
             resizeMode="cover"
           />
         </View>
@@ -222,8 +228,11 @@ export default function App() {
         </View>
       ) : (
         <FlatList
+          key={`grid-${numColumnas}`}
           data={productosFiltrados}
           keyExtractor={(item) => item.id}
+          numColumns={numColumnas}
+          columnWrapperStyle={styles.filaGrilla}
           contentContainerStyle={styles.lista}
           refreshControl={
             <RefreshControl
@@ -234,10 +243,12 @@ export default function App() {
             />
           }
           renderItem={({ item }) => (
-            <ProductCard 
-              producto={item} 
-              onPress={() => setProductoSeleccionado(item)} 
-            />
+            <View style={[styles.itemGrillaWrapper, { width: anchoColumna }]}>
+              <ProductCard
+                producto={item}
+                onPress={() => setProductoSeleccionado(item)}
+              />
+            </View>
           )}
           ListFooterComponent={renderFooter}
         />
@@ -273,8 +284,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#FF6B00',
     backgroundColor: '#000000',
-    ...(Platform.OS === 'web' 
-      ? ({ boxShadow: '0px 0px 10px rgba(255,107,0,0.35)' } as any) 
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '0px 0px 10px rgba(255,107,0,0.35)' } as any)
       : { elevation: 5 }),
   },
   logoImagen: {
@@ -291,6 +302,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0D1117',
     borderWidth: 1,
     borderColor: '#252F42',
+    borderRadius: 10,
     color: '#FFFFFF',
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -313,11 +325,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   botonCategoria: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     backgroundColor: '#0D1117',
     borderWidth: 1,
     borderColor: '#252F42',
+    borderRadius: 10,
   },
   botonCategoriaActiva: {
     backgroundColor: '#FF6B00',
@@ -334,7 +347,14 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   lista: {
-    padding: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+  },
+  filaGrilla: {
+    alignItems: 'stretch',
+  },
+  itemGrillaWrapper: {
+    padding: 6,
   },
   centro: {
     flex: 1,
@@ -380,6 +400,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#151D2A',
     borderWidth: 1,
     borderColor: '#252F42',
+    borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },

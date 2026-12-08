@@ -25,6 +25,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
   const [conInstalacion, setConInstalacion] = useState<boolean>(false);
   const [alertaStock, setAlertaStock] = useState<string | null>(null);
   const [indiceFoto, setIndiceFoto] = useState<number>(0);
+  const [proporcionFoto, setProporcionFoto] = useState<number>(4 / 3);
 
   const listaFotos = useMemo(() => {
     if (!producto) return [];
@@ -41,12 +42,39 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
       : [producto.categoria];
   }, [producto]);
 
+  const fotoActualUrl = listaFotos[indiceFoto] || '';
+
   useEffect(() => {
     setCantidad(1);
     setConInstalacion(false);
     setAlertaStock(null);
     setIndiceFoto(0);
   }, [producto]);
+
+  useEffect(() => {
+    if (!fotoActualUrl) {
+      setProporcionFoto(4 / 3);
+      return;
+    }
+
+    let activo = true;
+    Image.getSize(
+      fotoActualUrl,
+      (width, height) => {
+        if (activo && width > 0 && height > 0) {
+          const ratio = Math.min(Math.max(width / height, 0.75), 1.8);
+          setProporcionFoto(ratio);
+        }
+      },
+      () => {
+        if (activo) setProporcionFoto(4 / 3);
+      }
+    );
+
+    return () => {
+      activo = false;
+    };
+  }, [fotoActualUrl]);
 
   if (!producto) return null;
 
@@ -57,10 +85,13 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     stock,
     precio_instalacion,
     incluye_instalacion = false,
+    delivery_gratis = false,
   } = producto;
 
   const tieneInstalacion = Boolean(incluye_instalacion);
   const costoInstalacion = Number(precio_instalacion ?? 0);
+  const instalacionGratis = tieneInstalacion && costoInstalacion <= 0;
+  const tieneDeliveryGratis = Boolean(delivery_gratis);
 
   const esAgotado = stock <= 0;
   const esCritico = stock > 0 && stock <= 3;
@@ -95,7 +126,9 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
 
   const enviarPedidoWhatsApp = () => {
     const lineaInstalacion = aplicaInstalacion
-      ? `Instalación: Sí (+$${(costoInstalacion * cantidad).toFixed(2)} USD)\n`
+      ? instalacionGratis
+        ? 'Instalación: Sí (GRATIS)\n'
+        : `Instalación: Sí (+$${(costoInstalacion * cantidad).toFixed(2)} USD)\n`
       : '';
 
     const mensaje = encodeURIComponent(
@@ -111,13 +144,11 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     Linking.openURL(url).catch((err) => console.error('Error al abrir WhatsApp:', err));
   };
 
-  const fotoActualUrl = listaFotos[indiceFoto] || '';
-
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onCerrar}>
       <View style={styles.overlay}>
         <View style={styles.modalContainerIndustrial}>
-          {/* Header Superior del Modal Industrial */}
+          {/* Header Superior del Modal Industrial (mantiene las categorías aquí dentro) */}
           <View style={styles.headerModal}>
             <Text style={styles.headerCategoria} numberOfLines={1}>
               // FICHA TÉCNICA: {listaCategorias.join(' · ').toUpperCase()}
@@ -128,10 +159,10 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            {/* Foto principal con controles de galería */}
-            <View style={styles.contenedorFoto}>
+            {/* Foto principal adaptable sin recorte */}
+            <View style={[styles.contenedorFoto, { aspectRatio: proporcionFoto, maxHeight: 340 }]}>
               {fotoActualUrl ? (
-                <Image source={{ uri: fotoActualUrl }} style={styles.imagen} resizeMode="cover" />
+                <Image source={{ uri: fotoActualUrl }} style={styles.imagen} resizeMode="contain" />
               ) : (
                 <View style={styles.sinFoto}>
                   <Text style={styles.sinFotoTexto}>CCSBIKER</Text>
@@ -192,6 +223,12 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 <Text style={styles.precioBase}>${precio.toFixed(2)}</Text>
               </View>
 
+              {tieneDeliveryGratis && (
+                <View style={styles.cajaDeliveryGratis}>
+                  <Text style={styles.textoDeliveryGratis}>✓ DELIVERY GRATIS</Text>
+                </View>
+              )}
+
               {descripcion ? (
                 <View style={styles.seccionDetalle}>
                   <Text style={styles.etiquetaSeccion}>ESPECIFICACIONES / COMPATIBILIDAD:</Text>
@@ -217,7 +254,9 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                       onPress={() => setConInstalacion(true)}
                     >
                       <Text style={[styles.textoOpcion, conInstalacion && styles.textoOpcionActiva]}>
-                        + INSTALACIÓN (+${costoInstalacion})
+                        {instalacionGratis
+                          ? '+ INSTALACIÓN GRATIS'
+                          : `+ INSTALACIÓN (+$${costoInstalacion})`}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -295,6 +334,9 @@ const styles = StyleSheet.create({
     borderColor: '#252F42',
     borderRadius: 0,
     maxHeight: '90%',
+    width: '100%',
+    maxWidth: 620,
+    alignSelf: 'center',
     ...(Platform.OS === 'web'
       ? ({ boxShadow: '6px 6px 0px #FF6B00' } as any)
       : { elevation: 6 }),
@@ -332,11 +374,12 @@ const styles = StyleSheet.create({
   },
   contenedorFoto: {
     width: '100%',
-    height: 240,
+    minHeight: 200,
     backgroundColor: '#05070A',
     borderBottomWidth: 1,
     borderBottomColor: '#252F42',
     position: 'relative',
+    padding: 6,
   },
   imagen: {
     width: '100%',
@@ -453,6 +496,21 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '900',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  cajaDeliveryGratis: {
+    backgroundColor: 'rgba(22, 163, 74, 0.16)',
+    borderWidth: 1,
+    borderColor: '#22C55E',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 16,
+    alignSelf: 'flex-start',
+  },
+  textoDeliveryGratis: {
+    color: '#4ADE80',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
   seccionDetalle: {
     marginBottom: 16,
