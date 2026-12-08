@@ -21,36 +21,25 @@ interface Props {
 }
 
 export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerrar }) => {
-  if (!producto) return null;
-
-  const {
-    nombre,
-    descripcion,
-    precio,
-    stock,
-    categoria,
-    categorias,
-    imagen_url,
-    imagenes = [],
-    precio_instalacion = 10,
-    incluye_instalacion = false,
-  } = producto;
-
   const [cantidad, setCantidad] = useState<number>(1);
   const [conInstalacion, setConInstalacion] = useState<boolean>(false);
   const [alertaStock, setAlertaStock] = useState<string | null>(null);
   const [indiceFoto, setIndiceFoto] = useState<number>(0);
 
   const listaFotos = useMemo(() => {
-    if (imagenes && imagenes.length > 0) {
-      return imagenes.filter(Boolean);
+    if (!producto) return [];
+    if (producto.imagenes && producto.imagenes.length > 0) {
+      return producto.imagenes.filter(Boolean);
     }
-    return imagen_url ? [imagen_url] : [];
-  }, [imagenes, imagen_url]);
+    return producto.imagen_url ? [producto.imagen_url] : [];
+  }, [producto]);
 
   const listaCategorias = useMemo(() => {
-    return categorias && categorias.length > 0 ? categorias : [categoria];
-  }, [categorias, categoria]);
+    if (!producto) return [];
+    return producto.categorias && producto.categorias.length > 0
+      ? producto.categorias
+      : [producto.categoria];
+  }, [producto]);
 
   useEffect(() => {
     setCantidad(1);
@@ -59,15 +48,29 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     setIndiceFoto(0);
   }, [producto]);
 
+  if (!producto) return null;
+
+  const {
+    nombre,
+    descripcion,
+    precio,
+    stock,
+    precio_instalacion,
+    incluye_instalacion = false,
+  } = producto;
+
+  const tieneInstalacion = Boolean(incluye_instalacion);
+  const costoInstalacion = Number(precio_instalacion ?? 0);
+
   const esAgotado = stock <= 0;
   const esCritico = stock > 0 && stock <= 3;
 
   const fotoAnterior = () => {
-    setIndiceFoto(prev => (prev === 0 ? listaFotos.length - 1 : prev - 1));
+    setIndiceFoto((prev) => (prev === 0 ? listaFotos.length - 1 : prev - 1));
   };
 
   const fotoSiguiente = () => {
-    setIndiceFoto(prev => (prev === listaFotos.length - 1 ? 0 : prev + 1));
+    setIndiceFoto((prev) => (prev === listaFotos.length - 1 ? 0 : prev + 1));
   };
 
   const decrementar = () => {
@@ -86,21 +89,22 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     }
   };
 
-  const precioUnitario = precio + (conInstalacion ? precio_instalacion : 0);
+  const aplicaInstalacion = tieneInstalacion && conInstalacion;
+  const precioUnitario = precio + (aplicaInstalacion ? costoInstalacion : 0);
   const total = precioUnitario * cantidad;
 
   const enviarPedidoWhatsApp = () => {
-    const lineaInstalacion = conInstalacion
-      ? `Instalación: Sí (+$${(precio_instalacion * cantidad).toFixed(2)} USD)\n`
+    const lineaInstalacion = aplicaInstalacion
+      ? `Instalación: Sí (+$${(costoInstalacion * cantidad).toFixed(2)} USD)\n`
       : '';
 
     const mensaje = encodeURIComponent(
       `Hola ${INFO_MARCA.nombre}, vengo desde su catálogo web y deseo encargar:\n\n` +
-      `Producto: ${nombre}\n` +
-      `Cantidad: ${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'}\n` +
-      `${lineaInstalacion}` +
-      `Total: $${total.toFixed(2)} USD\n\n` +
-      `Me gustaría confirmar disponibilidad y conocer más detalles del producto.`
+        `Producto: ${nombre}\n` +
+        `Cantidad: ${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'}\n` +
+        `${lineaInstalacion}` +
+        `Total: $${total.toFixed(2)} USD\n\n` +
+        `Me gustaría confirmar disponibilidad y conocer más detalles del producto.`
     );
 
     const url = `https://wa.me/${INFO_MARCA.whatsappTelefono}?text=${mensaje}`;
@@ -113,7 +117,6 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onCerrar}>
       <View style={styles.overlay}>
         <View style={styles.modalContainerIndustrial}>
-          
           {/* Header Superior del Modal Industrial */}
           <View style={styles.headerModal}>
             <Text style={styles.headerCategoria} numberOfLines={1}>
@@ -196,7 +199,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 </View>
               ) : null}
 
-              {(incluye_instalacion || listaCategorias.includes('herrajes')) && !esAgotado && (
+              {tieneInstalacion && !esAgotado && (
                 <View style={styles.seccionInstalacion}>
                   <Text style={styles.etiquetaSeccion}>SERVICIO DE INSTALACIÓN:</Text>
                   <View style={styles.selectorInstalacion}>
@@ -214,7 +217,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                       onPress={() => setConInstalacion(true)}
                     >
                       <Text style={[styles.textoOpcion, conInstalacion && styles.textoOpcionActiva]}>
-                        + INSTALACIÓN (+${precio_instalacion})
+                        + INSTALACIÓN (+${costoInstalacion})
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -292,8 +295,8 @@ const styles = StyleSheet.create({
     borderColor: '#252F42',
     borderRadius: 0,
     maxHeight: '90%',
-    ...(Platform.OS === 'web' 
-      ? ({ boxShadow: '6px 6px 0px #FF6B00' } as any) 
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '6px 6px 0px #FF6B00' } as any)
       : { elevation: 6 }),
   },
   headerModal: {
@@ -578,8 +581,8 @@ const styles = StyleSheet.create({
     borderColor: '#22C55E',
     paddingVertical: 14,
     alignItems: 'center',
-    ...(Platform.OS === 'web' 
-      ? ({ boxShadow: '4px 4px 0px #0F5132' } as any) 
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '4px 4px 0px #0F5132' } as any)
       : { elevation: 4 }),
   },
   botonAgotado: {
