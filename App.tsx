@@ -12,7 +12,6 @@ import {
   TextInput,
   ScrollView,
   Platform,
-  Linking,
   RefreshControl,
   Image,
   useWindowDimensions,
@@ -94,14 +93,6 @@ export default function App() {
     }
   };
 
-  const abrirInstagram = () => {
-    Linking.openURL('https://instagram.com/ccsbiker').catch(() => {});
-  };
-
-  const abrirTikTok = () => {
-    Linking.openURL('https://tiktok.com/@ccsbiker_').catch(() => {});
-  };
-
   const manejarBusquedaSubmit = () => {
     const textoLimpio = busqueda.trim().toLowerCase();
     if (textoLimpio === 'admin' || textoLimpio === 'taller' || textoLimpio === '#admin') {
@@ -150,17 +141,6 @@ export default function App() {
       <View style={styles.footerDivisor} />
       <Text style={styles.footerTitulo}>CCS BIKER · CARACAS</Text>
       <Text style={styles.footerSubtitulo}>Accesorios, Herrajes e Instalaciones para Motos</Text>
-
-      <View style={styles.redesFila}>
-        <TouchableOpacity style={styles.botonRedSocial} onPress={abrirInstagram}>
-          <Text style={styles.textoRedSocial}>📸 Instagram @ccsbiker</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.botonRedSocial} onPress={abrirTikTok}>
-          <Text style={styles.textoRedSocial}>🎵 TikTok @ccsbiker_</Text>
-        </TouchableOpacity>
-      </View>
-
       <Text style={styles.copyright}>
         © {new Date().getFullYear()} CCSBIKER. Todos los derechos reservados.
       </Text>
@@ -389,25 +369,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 16,
-  },
-  redesFila: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 20,
-  },
-  botonRedSocial: {
-    backgroundColor: '#151D2A',
-    borderWidth: 1,
-    borderColor: '#252F42',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  textoRedSocial: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '800',
+    marginBottom: 14,
   },
   copyright: {
     color: '#475569',

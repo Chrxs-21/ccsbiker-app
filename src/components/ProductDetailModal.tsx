@@ -14,6 +14,9 @@ import {
 import { INFO_MARCA } from '../constants/theme';
 import { Producto } from '../types/product';
 
+type FormaPago = 'Pago Móvil' | 'Divisas' | 'Binance';
+const FORMAS_PAGO: FormaPago[] = ['Pago Móvil', 'Divisas', 'Binance'];
+
 interface Props {
   producto: Producto | null;
   visible: boolean;
@@ -23,7 +26,9 @@ interface Props {
 export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerrar }) => {
   const [cantidad, setCantidad] = useState<number>(1);
   const [conInstalacion, setConInstalacion] = useState<boolean>(false);
+  const [formaPago, setFormaPago] = useState<FormaPago | null>(null);
   const [alertaStock, setAlertaStock] = useState<string | null>(null);
+  const [errorPago, setErrorPago] = useState<string | null>(null);
   const [indiceFoto, setIndiceFoto] = useState<number>(0);
   const [proporcionFoto, setProporcionFoto] = useState<number>(4 / 3);
 
@@ -47,7 +52,9 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
   useEffect(() => {
     setCantidad(1);
     setConInstalacion(false);
+    setFormaPago(null);
     setAlertaStock(null);
+    setErrorPago(null);
     setIndiceFoto(0);
   }, [producto]);
 
@@ -120,11 +127,21 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     }
   };
 
+  const seleccionarFormaPago = (metodo: FormaPago) => {
+    setFormaPago(metodo);
+    setErrorPago(null);
+  };
+
   const aplicaInstalacion = tieneInstalacion && conInstalacion;
   const precioUnitario = precio + (aplicaInstalacion ? costoInstalacion : 0);
   const total = precioUnitario * cantidad;
 
   const enviarPedidoWhatsApp = () => {
+    if (!formaPago) {
+      setErrorPago('Selecciona una forma de pago (Pago Móvil, Divisas o Binance).');
+      return;
+    }
+
     const lineaInstalacion = aplicaInstalacion
       ? instalacionGratis
         ? 'Instalación: Sí (GRATIS)\n'
@@ -136,6 +153,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
         `Producto: ${nombre}\n` +
         `Cantidad: ${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'}\n` +
         `${lineaInstalacion}` +
+        `Forma de pago: ${formaPago}\n` +
         `Total: $${total.toFixed(2)} USD\n\n` +
         `Me gustaría confirmar disponibilidad y conocer más detalles del producto.`
     );
@@ -148,7 +166,7 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onCerrar}>
       <View style={styles.overlay}>
         <View style={styles.modalContainerIndustrial}>
-          {/* Header Superior del Modal Industrial (mantiene las categorías aquí dentro) */}
+          {/* Header Superior del Modal Industrial */}
           <View style={styles.headerModal}>
             <Text style={styles.headerCategoria} numberOfLines={1}>
               // FICHA TÉCNICA: {listaCategorias.join(' · ').toUpperCase()}
@@ -296,11 +314,44 @@ export const ProductDetailModal: React.FC<Props> = ({ producto, visible, onCerra
                 </View>
               )}
 
+              {!esAgotado && (
+                <View style={styles.seccionPago}>
+                  <Text style={styles.etiquetaSeccion}>FORMA DE PAGO:</Text>
+                  <View style={styles.selectorPago}>
+                    {FORMAS_PAGO.map((metodo) => {
+                      const activo = formaPago === metodo;
+                      return (
+                        <TouchableOpacity
+                          key={metodo}
+                          style={[
+                            styles.opcionPago,
+                            activo && styles.opcionPagoActiva,
+                            errorPago && !formaPago && styles.opcionPagoError,
+                          ]}
+                          onPress={() => seleccionarFormaPago(metodo)}
+                          activeOpacity={0.85}
+                        >
+                          <Text style={[styles.textoOpcionPago, activo && styles.textoOpcionPagoActiva]}>
+                            {metodo.toUpperCase()}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+
               <View style={styles.seccionFinal}>
                 <View>
                   <Text style={styles.etiquetaTotal}>TOTAL ESTIMADO:</Text>
                   <Text style={styles.montoTotal}>${total.toFixed(2)} USD</Text>
                 </View>
+
+                {errorPago && (
+                  <View style={styles.cajaAlertaStock}>
+                    <Text style={styles.textoAlertaStock}>⚠ {errorPago.toUpperCase()}</Text>
+                  </View>
+                )}
 
                 <TouchableOpacity
                   style={[styles.botonWhatsAppIndustrial, esAgotado && styles.botonAgotado]}
@@ -606,13 +657,51 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#DC2626',
     padding: 10,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   textoAlertaStock: {
     color: '#FF6B6B',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  seccionPago: {
+    backgroundColor: '#121722',
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#252F42',
+    marginBottom: 16,
+  },
+  selectorPago: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  opcionPago: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    backgroundColor: '#1A2232',
+    borderWidth: 1,
+    borderColor: '#2E3B52',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  opcionPagoActiva: {
+    backgroundColor: 'rgba(255, 107, 0, 0.2)',
+    borderColor: '#FF6B00',
+  },
+  opcionPagoError: {
+    borderColor: '#EF4444',
+  },
+  textoOpcionPago: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  textoOpcionPagoActiva: {
+    color: '#FF8533',
+    fontWeight: '900',
   },
   seccionFinal: {
     paddingTop: 16,
